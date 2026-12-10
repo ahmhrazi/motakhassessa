@@ -19,6 +19,7 @@ import { resolvePublicAsset } from '../../core/media';
 import type { FullAppState } from '../../core/storage';
 import { buildLandingContactMessage } from '../../core/support';
 import { BrandLogo, BrandMark } from '../common/BrandLogo';
+import { PWAInstallButton } from '../common/PWAInstallButton';
 import { WhatsAppSupportLink } from '../common/WhatsAppSupportLink';
 
 interface LandingPageProps {
@@ -132,6 +133,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                       <span className="truncate">متابعة باسم {state.profile.name}</span>
                     </button>
                   )}
+
+                  <PWAInstallButton variant="hero" />
                 </div>
               </div>
 
@@ -416,6 +419,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
+            <PWAInstallButton variant="subtle" />
             <WhatsAppSupportLink
               phone={state.settings.supportWhatsAppNumber}
               message={buildLandingContactMessage()}

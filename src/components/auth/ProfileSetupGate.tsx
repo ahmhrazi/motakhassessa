@@ -27,6 +27,7 @@ import {
 import type { StudentProfile } from '../../core/types';
 import { BrandLogo, BrandMark } from '../common/BrandLogo';
 import { ConfirmDialog } from '../common/ConfirmDialog';
+import { PWAInstallButton } from '../common/PWAInstallButton';
 import { WhatsAppSupportLink } from '../common/WhatsAppSupportLink';
 
 export const STUDENT_AVATARS: Array<{
@@ -430,12 +431,15 @@ export const ProfileSetupGate: React.FC<ProfileSetupGateProps> = ({
           <p>
             جميع الحقوق محفوظة © 2026 مدارس المتخصصة الأهلية — بوابة المتخصصة الذكية للتعلم التفاعلي · «المتخصصة .. للجودة عنوان»
           </p>
-          <WhatsAppSupportLink
-            phone={state.settings.supportWhatsAppNumber}
-            message={buildProfileHelpMessage()}
-            label="تحتاج مساعدة؟ تواصل عبر واتساب"
-            variant="subtle"
-          />
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <PWAInstallButton variant="subtle" />
+            <WhatsAppSupportLink
+              phone={state.settings.supportWhatsAppNumber}
+              message={buildProfileHelpMessage()}
+              label="تحتاج مساعدة؟ تواصل عبر واتساب"
+              variant="subtle"
+            />
+          </div>
         </div>
       </footer>
 

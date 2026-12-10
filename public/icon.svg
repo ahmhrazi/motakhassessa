@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="512" y2="512" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FAF9F5"/>
+      <stop offset="100%" stop-color="#F2EFE4"/>
+    </linearGradient>
+    <linearGradient id="arcGrad" x1="76" y1="360" x2="380" y2="80" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#F5CA7A"/>
+      <stop offset="55%" stop-color="#ECA832"/>
+      <stop offset="100%" stop-color="#DF8F14"/>
+    </linearGradient>
+    <linearGradient id="bookGrad" x1="48" y1="370" x2="464" y2="415" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#E69A19"/>
+      <stop offset="50%" stop-color="#F2B443"/>
+      <stop offset="100%" stop-color="#DF8F14"/>
+    </linearGradient>
+    <radialGradient id="orbGrad" cx="42%" cy="38%" r="65%">
+      <stop offset="0%" stop-color="#00A34D"/>
+      <stop offset="100%" stop-color="#006E32"/>
+    </radialGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)"/>
+  <rect x="14" y="14" width="484" height="484" rx="98" stroke="#00843D" stroke-opacity="0.22" stroke-width="8"/>
+
+  <!-- الأقواس الذهبية الشعاعية الصاعدة -->
+  <path d="M116 358 C82 308 58 260 50 230 C104 265 152 308 186 356 Z" fill="#F4C572" opacity="0.72"/>
+  <path d="M138 358 C92 282 82 204 92 156 C138 206 180 274 208 356 Z" fill="#F1B854" opacity="0.78"/>
+  <path d="M164 354 C122 252 132 152 158 92 C196 160 226 244 234 354 Z" fill="#ECA632" opacity="0.84"/>
+  <path d="M196 350 C172 226 196 120 242 62 C256 116 260 182 248 350 Z" fill="url(#arcGrad)" opacity="0.92"/>
+  <path d="M242 108 C328 104 388 172 358 260 C338 190 290 152 234 160 Z" fill="#F3BF65" opacity="0.86"/>
+
+  <!-- النواة الخضراء الزمردية -->
+  <circle cx="268" cy="240" r="66" fill="url(#orbGrad)" stroke="#FAF9F5" stroke-width="14"/>
+
+  <!-- صفحات الكتاب المفتوح بالذهبي العنبري -->
+  <path d="M52 388 L82 348 C154 336 214 344 256 370 C298 344 358 336 430 348 L460 388 C380 374 304 384 256 406 C208 384 132 374 52 388 Z" fill="url(#bookGrad)"/>
+
+  <!-- غلاف الكتاب السفلي بالأخضر الزمردي -->
+  <path d="M44 396 C128 384 204 392 256 416 C308 392 384 384 468 396 L476 412 C386 402 308 412 256 438 C204 412 126 402 36 412 Z" fill="#00843D"/>
+</svg>

@@ -1,0 +1,522 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+import { useEffect, useState } from 'react';
+import { Award, BookOpen, Compass, Gamepad2, Lock, TrendingUp } from 'lucide-react';
+import { AdminWorkspace } from './components/admin/AdminWorkspace';
+import { LandingPage } from './components/auth/LandingPage';
+import { ProfileSetupGate } from './components/auth/ProfileSetupGate';
+import { OfflineIndicator, PWAInstallButton } from './components/common/PWAInstallButton';
+import { PinModal } from './components/common/PinModal';
+import { BrandLogo } from './components/common/BrandLogo';
+import { WhatsAppSupportLink } from './components/common/WhatsAppSupportLink';
+import { StudentTab, StudentWorkspace } from './components/student/StudentWorkspace';
+import {
+  changeOwnAdminUserCode,
+  hasAdminPermission,
+} from './core/adminAuth';
+import { buildStudentSupportMessage } from './core/support';
+import type { AdminPermission, AdminSecurityConfig, AdminSession, AppSettings } from './core/types';
+import { useAppState } from './hooks/useAppState';
+
+export default function App() {
+  const {
+    state,
+    loading,
+    error,
+    autoSyncedCurriculum,
+    dismissAutoSyncedNotice,
+    saveSubject,
+    deleteSubject,
+    saveGrade,
+    deleteGrade,
+    saveUnit,
+    reorderUnit,
+    duplicateUnit,
+    deleteUnit,
+    saveLesson,
+    reorderLesson,
+    duplicateLesson,
+    deleteLesson,
+    saveQuestion,
+    deleteQuestion,
+    updateProfileSelection,
+    createAndSelectProfile,
+    selectProfile,
+    deleteProfile,
+    markLessonLearned,
+    completeQuizSession,
+    saveSettings,
+    exportCurriculumJson,
+    importCurriculumJson,
+    exportFullBackupJson,
+    importFullBackupJson,
+    exportPreseedJson,
+    importStudentCurriculum,
+    resetToDemoCurriculum,
+    resetProgressOnly,
+  } = useAppState();
+
+  const [mode, setMode] = useState<'student' | 'admin'>('student');
+  const [adminSession, setAdminSession] = useState<AdminSession | null>(null);
+  const [studentTab, setStudentTab] = useState<StudentTab>('home');
+  const [pinModalOpen, setPinModalOpen] = useState(false);
+  const [gateView, setGateView] = useState<'closed' | 'landing' | 'profile_gate'>('landing');
+  const [gateInitialized, setGateInitialized] = useState(false);
+
+  useEffect(() => {
+    if (!loading && !gateInitialized) {
+      setGateView(state.settings.skipWelcomeGate ? 'closed' : 'landing');
+      setGateInitialized(true);
+    }
+  }, [gateInitialized, loading, state.settings.skipWelcomeGate]);
+
+  const lockAdminSession = () => {
+    setAdminSession(null);
+    setMode('student');
+  };
+
+  const handleSaveSecurity = async (security: AdminSecurityConfig) => {
+    await saveSettings({
+      adminPinEnabled: true,
+      adminPinCode: '',
+      adminSecurity: security,
+    });
+  };
+
+  const handleSaveDeviceActivation = async (
+    token: string,
+    updatedSecurity?: AdminSecurityConfig
+  ) => {
+    const existingTokens = state.settings.activatedDeviceTokens ?? [];
+    const nextTokens = existingTokens.includes(token)
+      ? existingTokens
+      : [token, ...existingTokens];
+    await saveSettings({
+      activatedDeviceTokens: nextTokens,
+      ...(updatedSecurity ? { adminSecurity: updatedSecurity } : {}),
+    });
+  };
+
+  const handleEnterAdminFromGate = () => {
+    setPinModalOpen(true);
+  };
+
+  const handleToggleMode = () => {
+    if (mode === 'admin') {
+      lockAdminSession();
+      return;
+    }
+    setPinModalOpen(true);
+  };
+
+  const requireAdminPermission = (perm: AdminPermission | 'owner_only') => {
+    if (!hasAdminPermission(adminSession, perm)) {
+      throw new Error('ليست لديك صلاحية لتنفيذ هذا الإجراء. راجع المشرف العام.');
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-[#FAF9F5] px-4">
+        <div className="text-center space-y-3">
+          <div className="mx-auto h-10 w-10 rounded-full border-3 border-[#00843D] border-t-transparent animate-spin" />
+          <p className="font-display text-base font-bold text-[#0B2E1E]">
+            جاري تجهيز بوابة المتخصصة الذكية...
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="min-h-dvh flex items-center justify-center bg-[#FAF9F5] px-4">
+        <div className="max-w-md rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm">
+          <h1 className="font-display text-lg font-bold text-rose-800">تعذر تشغيل التخزين المحلي</h1>
+          <p className="mt-2 text-sm text-slate-600">{error}</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (gateView === 'landing') {
+    return (
+      <>
+        <LandingPage
+          state={state}
+          onStartAdventure={() => setGateView('profile_gate')}
+          onEnterAdmin={handleEnterAdminFromGate}
+        />
+        <OfflineIndicator />
+        <PinModal
+          open={pinModalOpen}
+          settings={state.settings}
+          onSaveSecurity={handleSaveSecurity}
+          onSaveDeviceActivation={handleSaveDeviceActivation}
+          onSuccess={(session) => {
+            setPinModalOpen(false);
+            setAdminSession(session);
+            setMode('admin');
+            setGateView('closed');
+          }}
+          onCancel={() => setPinModalOpen(false)}
+        />
+      </>
+    );
+  }
+
+  if (gateView === 'profile_gate') {
+    return (
+      <>
+        <ProfileSetupGate
+          state={state}
+          onBackToLanding={() => setGateView('landing')}
+          onEnterAsExistingProfile={async ({ profile, rememberChoice }) => {
+            await selectProfile(profile.id);
+            await saveSettings({ skipWelcomeGate: rememberChoice });
+            setMode('student');
+            setStudentTab('home');
+            setGateView('closed');
+          }}
+          onCreateAndEnterProfile={async ({
+            name,
+            avatarId,
+            subjectId,
+            gradeId,
+            rememberChoice,
+          }) => {
+            await createAndSelectProfile({
+              name,
+              avatarId,
+              activeSubjectId: subjectId,
+              activeGradeId: gradeId,
+            });
+            await saveSettings({ skipWelcomeGate: rememberChoice });
+            setMode('student');
+            setStudentTab('home');
+            setGateView('closed');
+          }}
+          onDeleteProfile={deleteProfile}
+          onEnterAdmin={handleEnterAdminFromGate}
+        />
+        <OfflineIndicator />
+        <PinModal
+          open={pinModalOpen}
+          settings={state.settings}
+          onSaveSecurity={handleSaveSecurity}
+          onSaveDeviceActivation={handleSaveDeviceActivation}
+          onSuccess={(session) => {
+            setPinModalOpen(false);
+            setAdminSession(session);
+            setMode('admin');
+            setGateView('closed');
+          }}
+          onCancel={() => setPinModalOpen(false)}
+        />
+      </>
+    );
+  }
+
+  const navItems: Array<{ id: StudentTab; label: string; icon: typeof Compass }> = [
+    { id: 'home', label: 'الرئيسية', icon: Compass },
+    { id: 'lessons', label: 'الدروس', icon: BookOpen },
+    { id: 'challenges', label: 'التحديات', icon: Gamepad2 },
+    { id: 'reports', label: 'التقدم', icon: TrendingUp },
+    { id: 'achievements', label: 'الإنجازات', icon: Award },
+  ];
+
+  return (
+    <div className={`min-h-dvh flex flex-col ${mode === 'student' ? 'bg-[#FAF9F5]' : 'bg-slate-50'}`}>
+      {/* Clean 3-Zone Top Bar */}
+      <header
+        className={`sticky top-0 z-30 border-b backdrop-blur-md ${
+          mode === 'student'
+            ? 'border-[#E6E2D6] bg-white/95'
+            : 'border-slate-200 bg-white/95'
+        }`}
+      >
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 sm:gap-8 px-3 sm:px-4 py-2.5">
+          {/* Zone 1: Brand Lockup */}
+          <button
+            type="button"
+            onClick={() => {
+              lockAdminSession();
+              setStudentTab('home');
+            }}
+            className="min-h-[44px] inline-flex items-center whitespace-nowrap shrink-0"
+          >
+            <BrandLogo variant="light" compact />
+          </button>
+
+          {/* Zone 2: Single-line Nav Links */}
+          {mode === 'student' ? (
+            <nav
+              data-tour="student-nav"
+              className="hidden md:flex items-center gap-6 text-sm font-semibold text-[#0B2E1E]/70"
+            >
+              {navItems.map((item) => {
+                const active = studentTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setStudentTab(item.id)}
+                    className={`py-1 transition-colors whitespace-nowrap shrink-0 border-b-2 ${
+                      active
+                        ? 'border-[#00843D] text-[#0B2E1E]'
+                        : 'border-transparent hover:text-[#0B2E1E]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </nav>
+          ) : (
+            <span className="hidden md:inline-block text-sm font-bold text-[#0B2E1E] whitespace-nowrap shrink-0">
+              وضع المعلم وإدارة المناهج
+            </span>
+          )}
+
+          {/* Zone 3: Single Primary Action */}
+          <div className="flex items-center gap-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleToggleMode}
+              className={`min-h-[44px] inline-flex items-center gap-2 rounded-xl px-3.5 sm:px-4 py-2 text-xs font-bold transition-colors whitespace-nowrap shrink-0 ${
+                mode === 'student'
+                  ? 'bg-[#005C2E] text-[#FAF9F5] hover:bg-[#004522]'
+                  : 'bg-[#00843D] text-white hover:bg-[#006B31]'
+              }`}
+            >
+              {mode === 'student' && state.settings.adminPinEnabled && (
+                <Lock className="h-3.5 w-3.5 text-[#F5CA7A]" />
+              )}
+              <span>{mode === 'student' ? 'لوحة الإدارة' : 'واجهة الطالب'}</span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Content */}
+      <div className="flex-1">
+        {mode === 'admin' && adminSession ? (
+          <AdminWorkspace
+            state={state}
+            session={adminSession}
+            onLockAdmin={lockAdminSession}
+            actions={{
+              saveSubject: async (input) => {
+                requireAdminPermission('curriculum_manage');
+                return saveSubject(input);
+              },
+              deleteSubject: async (subjectId) => {
+                requireAdminPermission('curriculum_manage');
+                return deleteSubject(subjectId);
+              },
+              saveGrade: async (input) => {
+                requireAdminPermission('curriculum_manage');
+                return saveGrade(input);
+              },
+              deleteGrade: async (gradeId) => {
+                requireAdminPermission('curriculum_manage');
+                return deleteGrade(gradeId);
+              },
+              saveUnit: async (input) => {
+                requireAdminPermission('curriculum_manage');
+                return saveUnit(input);
+              },
+              reorderUnit: async (unitId, direction) => {
+                requireAdminPermission('curriculum_manage');
+                return reorderUnit(unitId, direction);
+              },
+              duplicateUnit: async (unitId) => {
+                requireAdminPermission('curriculum_manage');
+                return duplicateUnit(unitId);
+              },
+              deleteUnit: async (unitId) => {
+                requireAdminPermission('curriculum_manage');
+                return deleteUnit(unitId);
+              },
+              saveLesson: async (input) => {
+                requireAdminPermission('curriculum_manage');
+                return saveLesson(input);
+              },
+              reorderLesson: async (lessonId, direction) => {
+                requireAdminPermission('curriculum_manage');
+                return reorderLesson(lessonId, direction);
+              },
+              duplicateLesson: async (lessonId) => {
+                requireAdminPermission('curriculum_manage');
+                return duplicateLesson(lessonId);
+              },
+              deleteLesson: async (lessonId) => {
+                requireAdminPermission('curriculum_manage');
+                return deleteLesson(lessonId);
+              },
+              saveQuestion: async (input) => {
+                requireAdminPermission('curriculum_manage');
+                return saveQuestion(input);
+              },
+              deleteQuestion: async (questionId) => {
+                requireAdminPermission('curriculum_manage');
+                return deleteQuestion(questionId);
+              },
+              saveSettings: async (patch: Partial<AppSettings>) => {
+                const touchingSecurity =
+                  patch.adminSecurity !== undefined ||
+                  patch.adminPinEnabled !== undefined ||
+                  patch.adminPinCode !== undefined ||
+                  patch.skipWelcomeGate !== undefined ||
+                  patch.supportWhatsAppNumber !== undefined;
+                requireAdminPermission(touchingSecurity ? 'owner_only' : 'game_settings');
+                return saveSettings(patch);
+              },
+              exportCurriculumJson: async () => {
+                requireAdminPermission('curriculum_transfer');
+                return exportCurriculumJson();
+              },
+              importCurriculumJson: async (snapshot, importMode) => {
+                requireAdminPermission('curriculum_transfer');
+                return importCurriculumJson(snapshot, importMode);
+              },
+              exportFullBackupJson: async () => {
+                requireAdminPermission('owner_only');
+                return exportFullBackupJson();
+              },
+              importFullBackupJson: async (bundle) => {
+                requireAdminPermission('owner_only');
+                return importFullBackupJson(bundle);
+              },
+              exportPreseedJson: async (targetUserId?: string) => {
+                requireAdminPermission('owner_only');
+                return exportPreseedJson(targetUserId);
+              },
+              changeOwnAccessCode: async (params: { newCode: string; confirmCode: string }) => {
+                if (adminSession?.role !== 'admin_user') {
+                  throw new Error('هذا الإجراء مخصص لحسابات المستخدمين الإداريين.');
+                }
+                const security = state.settings.adminSecurity;
+                if (!security) {
+                  throw new Error('إعدادات الأمان غير متوفرة.');
+                }
+                const res = await changeOwnAdminUserCode(security, {
+                  userId: adminSession.userId,
+                  newCode: params.newCode,
+                  confirmCode: params.confirmCode,
+                  fallbackSession: adminSession,
+                  fallbackDeviceId: state.settings.deviceId,
+                });
+                await saveSettings({ adminSecurity: res.updatedSecurity });
+              },
+              resetToDemoCurriculum: async () => {
+                requireAdminPermission('owner_only');
+                return resetToDemoCurriculum();
+              },
+              resetProgressOnly: async () => {
+                requireAdminPermission('owner_only');
+                return resetProgressOnly();
+              },
+            }}
+          />
+        ) : (
+          <StudentWorkspace
+            key={state.profile.id}
+            state={state}
+            activeTab={studentTab}
+            autoSyncedCurriculum={autoSyncedCurriculum}
+            onDismissAutoSyncedNotice={dismissAutoSyncedNotice}
+            onChangeTab={setStudentTab}
+            onUpdateSelection={updateProfileSelection}
+            onToggleSound={(enabled) => saveSettings({ soundEnabled: enabled })}
+            onUpdateSettings={saveSettings}
+            onOpenWelcomeGate={() => setGateView('profile_gate')}
+            onMarkLessonLearned={markLessonLearned}
+            onCompleteQuiz={completeQuizSession}
+            onImportStudentCurriculum={importStudentCurriculum}
+          />
+        )}
+      </div>
+
+      {/* Footer with PWA Install Trigger & Gate Switch (Mobile + Desktop) */}
+      <footer
+        className={`border-t border-[#E6E2D6] px-4 py-4 ${
+          mode === 'student'
+            ? 'pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-4'
+            : 'pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4'
+        }`}
+      >
+        <div className="mx-auto flex max-w-7xl flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#0B2E1E]/65 text-center sm:text-right">
+          <span>
+            جميع الحقوق محفوظة © 2026 مدارس المتخصصة الأهلية — بوابة المتخصصة الذكية للتعلم التفاعلي · «المتخصصة .. للجودة عنوان»
+          </span>
+          <div className="flex flex-wrap items-center justify-center gap-3 sm:gap-4">
+            <WhatsAppSupportLink
+              phone={state.settings.supportWhatsAppNumber}
+              message={buildStudentSupportMessage()}
+              label="الدعم الفني عبر واتساب"
+              variant="subtle"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                lockAdminSession();
+                setGateView('landing');
+              }}
+              className="min-h-[44px] sm:min-h-0 inline-flex items-center font-semibold text-[#00843D] hover:underline px-2 sm:px-0"
+            >
+              صفحة الترحيب وتبديل الطالب
+            </button>
+            <PWAInstallButton />
+          </div>
+        </div>
+      </footer>
+
+      {/* Mobile Bottom Tab Navigation (Thumb Zone) */}
+      {mode === 'student' && (
+        <nav
+          data-tour="student-nav"
+          className="md:hidden fixed bottom-0 left-0 right-0 z-30 border-t border-[#E6E2D6] bg-white/95 backdrop-blur-md pb-[env(safe-area-inset-bottom)]"
+        >
+          <div className="grid grid-cols-5 h-16 items-center">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = studentTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setStudentTab(item.id)}
+                  className={`flex flex-col items-center justify-center gap-1 min-h-[44px] h-full transition-colors ${
+                    active ? 'text-[#00843D] font-bold' : 'text-[#0B2E1E]/60'
+                  }`}
+                >
+                  <Icon className="h-5 w-5" />
+                  <span className="text-[11px] whitespace-nowrap">{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
+      <OfflineIndicator />
+
+      <PinModal
+        open={pinModalOpen}
+        settings={state.settings}
+        onSaveSecurity={handleSaveSecurity}
+        onSaveDeviceActivation={handleSaveDeviceActivation}
+        onSuccess={(session) => {
+          setPinModalOpen(false);
+          setAdminSession(session);
+          setMode('admin');
+        }}
+        onCancel={() => setPinModalOpen(false)}
+      />
+    </div>
+  );
+}
